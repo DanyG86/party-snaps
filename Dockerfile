@@ -30,6 +30,12 @@ ENV NODE_ENV=production \
     REQUEST_TIMEOUT=3600 \
     TZ=Europe/Berlin
 
+# Wird von der GitHub-Action aus dem Git-Tag gesetzt (lokale Builds: "dev").
+ARG APP_VERSION=dev
+ARG APP_REVISION=
+ENV APP_VERSION=$APP_VERSION \
+    APP_REVISION=$APP_REVISION
+
 WORKDIR /app
 COPY --from=build /app/build ./build
 COPY --from=build /app/node_modules ./node_modules

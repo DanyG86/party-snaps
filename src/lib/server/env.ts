@@ -17,6 +17,16 @@ function required(name: string): string {
 
 /** Zentral validierte Konfiguration. Wird lazy gelesen, damit `vite build` ohne .env läuft. */
 export const config = {
+	/**
+	 * Anzeige-Version aus dem Image (APP_VERSION/APP_REVISION, gesetzt beim Build):
+	 * "v1.2.3" für Releases, sonst z.B. "edge · 1a2b3c4" oder "dev".
+	 */
+	get version() {
+		const v = env.APP_VERSION || 'dev';
+		const rev = (env.APP_REVISION ?? '').slice(0, 7);
+		if (/^\d+\.\d+\.\d+/.test(v)) return `v${v}`;
+		return rev ? `${v} · ${rev}` : v;
+	},
 	get databaseUrl() {
 		return required('DATABASE_URL');
 	},
