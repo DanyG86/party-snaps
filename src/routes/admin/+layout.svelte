@@ -34,7 +34,7 @@
 	{@render children()}
 </main>
 
-<footer class="container source"><a href={SOURCE_URL} rel="noopener" target="_blank">party-snaps · Quellcode (AGPL-3.0)</a></footer>
+<footer class="container source"><a href={SOURCE_URL} rel="noopener" target="_blank">party-snaps · Quellcode</a></footer>
 
 <style>
 	.source {

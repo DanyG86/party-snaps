@@ -1,7 +1,7 @@
 {
   "name": "party-snaps",
   "version": "1.0.4",
-  "license": "AGPL-3.0-only",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "engines": {
