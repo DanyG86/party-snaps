@@ -18,7 +18,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 			name: schema.guests.name,
 			blocked: schema.guests.blocked,
 			createdAt: schema.guests.createdAt,
-			uploads: sql<number>`(select count(*)::int from ${schema.media} m where m.guest_id = ${schema.guests.id})`
+			uploads: sql<number>`(select count(*)::int from ${schema.media} m where m.guest_id = "guests"."id")`
 		})
 		.from(schema.guests)
 		.where(eq(schema.guests.partyId, party.id))

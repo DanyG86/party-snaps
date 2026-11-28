@@ -16,7 +16,7 @@ export async function listMedia(partyId: string, opts: { viewerGuestId?: string;
 		if (!Number.isNaN(d.getTime())) conds.push(lt(m.createdAt, d));
 	}
 	const liked = opts.viewerGuestId
-		? sql<boolean>`exists(select 1 from ${schema.likes} l where l.media_id = ${m.id} and l.guest_id = ${opts.viewerGuestId})`
+		? sql<boolean>`exists(select 1 from ${schema.likes} l where l.media_id = "media"."id" and l.guest_id = ${opts.viewerGuestId})`
 		: sql<boolean>`false`;
 
 	const rows = await db

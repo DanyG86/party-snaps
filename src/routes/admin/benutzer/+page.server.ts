@@ -12,6 +12,9 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals, cookies }) => {
 	requireAdmin(locals);
 	const u = schema.users;
+	// Korrelierte Subqueries referenzieren die äußere Tabelle voll qualifiziert:
+	// Drizzle rendert ${u.id} hier als nacktes "id", das in der Subquery auf die
+	// innere Tabelle auflösen würde.
 	const users = await db
 		.select({
 			id: u.id,
@@ -21,8 +24,8 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
 			disabled: u.disabled,
 			totpEnabled: u.totpEnabled,
 			lastLoginAt: u.lastLoginAt,
-			passkeys: sql<number>`(select count(*)::int from ${schema.passkeys} p where p.user_id = ${u.id})`,
-			parties: sql<number>`(select count(*)::int from ${schema.partyOrganizers} po where po.user_id = ${u.id})`
+			passkeys: sql<number>`(select count(*)::int from ${schema.passkeys} p where p.user_id = "users"."id")`,
+			parties: sql<number>`(select count(*)::int from ${schema.partyOrganizers} po where po.user_id = "users"."id")`
 		})
 		.from(u)
 		.orderBy(asc(u.role), asc(u.displayName));

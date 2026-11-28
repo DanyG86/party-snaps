@@ -16,8 +16,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 			eventDate: p.eventDate,
 			designId: p.designId,
 			createdAt: p.createdAt,
-			mediaCount: sql<number>`(select count(*)::int from ${schema.media} m where m.party_id = ${p.id})`,
-			guestCount: sql<number>`(select count(*)::int from ${schema.guests} g where g.party_id = ${p.id})`
+			mediaCount: sql<number>`(select count(*)::int from ${schema.media} m where m.party_id = "parties"."id")`,
+			guestCount: sql<number>`(select count(*)::int from ${schema.guests} g where g.party_id = "parties"."id")`
 		})
 		.from(p)
 		.orderBy(desc(p.createdAt))

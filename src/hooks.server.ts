@@ -10,6 +10,10 @@ import { userHasMfa } from '$lib/server/auth/mfa';
 
 export const init: ServerInit = async () => {
 	if (building) return;
+	// Konfiguration früh prüfen, damit Fehler beim Start statt bei der ersten Anfrage auffallen.
+	void config.appSecret;
+	void config.databaseUrl;
+	void config.origin;
 	await runMigrations();
 	await mkdir(mediaRoot(), { recursive: true });
 	await mkdir(tmpDir(), { recursive: true });
