@@ -4,6 +4,7 @@ import { count } from 'drizzle-orm';
 import { building } from '$app/environment';
 import { closeDb, db, runMigrations, schema } from '$lib/server/db';
 import { config } from '$lib/server/env';
+import { resumePendingVideos } from '$lib/server/media/transcode';
 import { loadSession, purgeExpiredSessions, SESSION_COOKIE } from '$lib/server/auth/session';
 import { mediaRoot, tmpDir } from '$lib/server/media/storage';
 import { userHasMfa } from '$lib/server/auth/mfa';
@@ -24,6 +25,8 @@ export const init: ServerInit = async () => {
 			: `Setup-Token (gilt bis zum nächsten Neustart): ${config.setupToken}`;
 		console.log(`\n[party-snaps] Noch kein Admin vorhanden. Ersteinrichtung unter ${config.origin}/setup\n[party-snaps] ${hint}\n`);
 	}
+	// Videos, deren H.264-Prüfung/Umwandlung noch aussteht (z.B. nach einem Update), nachholen.
+	void resumePendingVideos().catch((err) => console.warn('[video] Nachholen fehlgeschlagen', err));
 	setInterval(() => purgeExpiredSessions().catch(console.error), 60 * 60_000).unref();
 	// adapter-node meldet das Herunterfahren (SIGTERM/SIGINT) über dieses Event.
 	process.once('sveltekit:shutdown' as never, () => void closeDb());

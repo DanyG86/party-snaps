@@ -30,6 +30,9 @@ export async function listMedia(partyId: string, opts: { viewerGuestId?: string;
 			durationSec: m.durationSec,
 			likeCount: m.likeCount,
 			thumbKey: m.thumbKey,
+			originalKey: m.originalKey,
+			displayKey: m.displayKey,
+			originalType: m.originalType,
 			createdAt: m.createdAt,
 			liked
 		})
@@ -50,6 +53,7 @@ export async function listMedia(partyId: string, opts: { viewerGuestId?: string;
 		likedByMe: Boolean(r.liked),
 		mine: !!opts.viewerGuestId && r.guestId === opts.viewerGuestId,
 		hasThumb: !!r.thumbKey,
+		originalType: r.kind === 'video' && r.displayKey && r.displayKey !== r.originalKey ? (r.originalType ?? 'video/x-unsupported') : null,
 		createdAt: r.createdAt.toISOString()
 	}));
 	return { items, nextBefore: rows.length > PAGE ? items[items.length - 1].createdAt : null };

@@ -21,7 +21,7 @@ export type Processed = {
 	durationSec: number | null;
 };
 
-function run(cmd: string, args: string[], timeoutMs: number): Promise<string> {
+export function run(cmd: string, args: string[], timeoutMs: number): Promise<string> {
 	return new Promise((resolve, reject) => {
 		const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
 		let out = '';

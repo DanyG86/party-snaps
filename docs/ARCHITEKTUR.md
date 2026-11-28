@@ -45,6 +45,8 @@ drizzle/                     SQL-Migrationen (werden beim Start ausgeführt)
 
 **Upload:** Browser sendet jede Datei einzeln als rohen Body an `/<slug>/upload` (Fortschritt per XHR, 2 parallel) → Stream auf `MEDIA_DIR/.tmp` → Magic-Bytes → Limit → Verarbeitung → Ablage in `MEDIA_DIR/<slug>/` → DB-Eintrag.
 
+**Video-Fallback:** Nach dem Upload prüft eine Warteschlange (`media/transcode.ts`, ein Video nach dem anderen, `nice`) jedes Video. Nicht-H.264 bzw. HDR → H.264-Version als `displayKey`, Codec des Originals in `original_type`; der Player bietet beide als `<source>` an. Unerledigtes wird beim Start nachgeholt.
+
 **Backend-Login:** Passwort → Session mit `mfa_verified=false` (10 min) → TOTP oder Passkey → neue Session. Oder direkt Passkey.
 
 ## Erweitern

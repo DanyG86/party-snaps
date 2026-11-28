@@ -71,6 +71,9 @@ Der Ordnername entspricht dem generischen Pfad der Party in der Adresse
 (`https://party-snaps.example.de/party-k7m2x9`). Er verrät nichts über die echte Feier.
 
 Unterstützt: JPEG, PNG, WebP, GIF, HEIC/HEIF (iPhone, wird zu JPEG), MP4, MOV (wird ohne Neukodierung zu MP4), WebM.
+Videos, die nicht schon H.264 sind (z.B. HEVC/HDR vom iPhone), bekommen im Hintergrund
+zusätzlich eine H.264-Version (max. 1080p, `*.h264.mp4`). Browser, die das Original nicht
+abspielen können (Firefox, ältere Android-Geräte), bekommen automatisch diese Version.
 In der Galerie werden kleine Vorschaubilder geladen, das Original erst beim Antippen.
 Limits pro Party im Backend (Standard 50 MB Bilder, 300 MB Videos).
 
