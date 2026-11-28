@@ -26,9 +26,17 @@ export function cleanGuestName(raw: unknown): string | null {
 	return name;
 }
 
+type TicketParty = Pick<Party, 'id' | 'slug' | 'guestGeneration' | 'guestTokenHash'>;
+
+/**
+ * Inhalt des Beitritts-Tickets. Enthält einen Teil des Schlüssel-Hashes, damit
+ * "Neuen QR-Code erzeugen" auch bereits ausgestellte Tickets sofort ungültig macht.
+ */
+const ticketValue = (party: TicketParty) => `${party.id}:${party.guestGeneration}:${party.guestTokenHash.slice(0, 16)}`;
+
 /** Nach gültigem QR-Scan: kurzlebiges, signiertes Ticket zum Beitreten setzen. */
-export function issueJoinTicket(cookies: Cookies, party: Pick<Party, 'id' | 'slug' | 'guestGeneration'>) {
-	cookies.set(ticketCookieName(party.id), sign(`${party.id}:${party.guestGeneration}`, TICKET_TTL_S), {
+export function issueJoinTicket(cookies: Cookies, party: TicketParty) {
+	cookies.set(ticketCookieName(party.id), sign(ticketValue(party), TICKET_TTL_S), {
 		path: partyPath(party),
 		httpOnly: true,
 		sameSite: 'lax',
@@ -36,8 +44,8 @@ export function issueJoinTicket(cookies: Cookies, party: Pick<Party, 'id' | 'slu
 	});
 }
 
-export function hasJoinTicket(cookies: Cookies, party: Pick<Party, 'id' | 'slug' | 'guestGeneration'>) {
-	return verifySigned(cookies.get(ticketCookieName(party.id))) === `${party.id}:${party.guestGeneration}`;
+export function hasJoinTicket(cookies: Cookies, party: TicketParty) {
+	return verifySigned(cookies.get(ticketCookieName(party.id))) === ticketValue(party);
 }
 
 export async function createGuest(cookies: Cookies, party: Pick<Party, 'id' | 'slug' | 'guestGeneration'>, name: string) {

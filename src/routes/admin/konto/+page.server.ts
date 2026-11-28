@@ -14,6 +14,17 @@ import type { Actions, PageServerLoad } from './$types';
 
 const TOTP_PENDING = 'ps_totp_setup';
 
+/** Das Einrichtungs-Cookie gilt nur für den Benutzer, der die Einrichtung gestartet hat. */
+function pendingSecret(value: string | undefined, userId: string): string | null {
+	if (!value) return null;
+	try {
+		const plain = decrypt(value);
+		return plain.startsWith(`${userId}:`) ? plain.slice(userId.length + 1) : null;
+	} catch {
+		return null;
+	}
+}
+
 export const load: PageServerLoad = async ({ locals, cookies, url }) => {
 	const user = requireUser(locals);
 	const passkeys = await db
@@ -24,14 +35,12 @@ export const load: PageServerLoad = async ({ locals, cookies, url }) => {
 	const [{ sessions }] = await db.select({ sessions: count() }).from(schema.sessions).where(eq(schema.sessions.userId, user.id));
 
 	let totpSetup: { qrSvg: string; secret: string } | null = null;
-	const pending = cookies.get(TOTP_PENDING);
+	const pending = pendingSecret(cookies.get(TOTP_PENDING), user.id);
 	if (pending && !user.totpEnabled) {
-		try {
-			const { qrSvg, secret } = await totpSetupData(user.username, decrypt(pending));
-			totpSetup = { qrSvg, secret };
-		} catch {
-			cookies.delete(TOTP_PENDING, { path: '/admin/konto' });
-		}
+		const { qrSvg, secret } = await totpSetupData(user.username, pending);
+		totpSetup = { qrSvg, secret };
+	} else if (cookies.get(TOTP_PENDING)) {
+		cookies.delete(TOTP_PENDING, { path: '/admin/konto' });
 	}
 	return {
 		passkeys,
@@ -50,15 +59,14 @@ export const actions: Actions = {
 	startTotp: async ({ locals, cookies }) => {
 		const user = requireUser(locals);
 		if (user.totpEnabled) return fail(400, { section: 'totp', error: 'TOTP ist bereits aktiv.' });
-		cookies.set(TOTP_PENDING, encrypt(newTotpSecret()), { path: '/admin/konto', httpOnly: true, sameSite: 'strict', maxAge: 600 });
+		cookies.set(TOTP_PENDING, encrypt(`${user.id}:${newTotpSecret()}`), { path: '/admin/konto', httpOnly: true, sameSite: 'strict', maxAge: 600 });
 		return { section: 'totp' };
 	},
 
 	confirmTotp: async (event) => {
 		const user = requireUser(event.locals);
-		const pending = event.cookies.get(TOTP_PENDING);
-		if (!pending) return fail(400, { section: 'totp', error: 'Einrichtung abgelaufen. Bitte neu starten.' });
-		const secret = decrypt(pending);
+		const secret = pendingSecret(event.cookies.get(TOTP_PENDING), user.id);
+		if (!secret) return fail(400, { section: 'totp', error: 'Einrichtung abgelaufen. Bitte neu starten.' });
 		const code = str(await event.request.formData(), 'code', 10);
 		const step = checkTotp(code, secret);
 		if (step === null) return fail(400, { section: 'totp', error: 'Der Code stimmt nicht. Bitte Uhrzeit des Handys prüfen und erneut versuchen.' });

@@ -20,7 +20,7 @@
 | Thema | Umsetzung |
 | --- | --- |
 | Zugang | 256-Bit-Schlüssel im QR-Link, gespeichert als Hash (Lookup) und verschlüsselt (für erneute QR-Anzeige), Vergleich in konstanter Zeit |
-| Schlüssel in der URL | Wird beim ersten Aufruf gegen ein signiertes Ticket-Cookie getauscht und per Redirect entfernt |
+| Schlüssel in der URL | Wird beim ersten Aufruf gegen ein signiertes Ticket-Cookie getauscht (30 min, an den aktuellen Schlüssel gebunden) und per Redirect entfernt |
 | Gast-Sitzung | Zufallstoken (Hash in DB), Cookie nur für den Pfad der Party, 180 Tage. Ungültig bei Sperre, Ablauf des Zugangs oder „Alle Gäste abmelden“. |
 | Namen | Unicode-normalisiert, Steuer- und unsichtbare Zeichen entfernt, 2–40 Zeichen. Ausgabe immer escaped. |
 | Missbrauch | Organisator kann Gäste sperren und deren Uploads löschen. Rate-Limits für Beitritt, Upload und Likes. |
