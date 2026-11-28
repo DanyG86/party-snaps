@@ -22,7 +22,7 @@
 	const prev = $derived(index !== null && index > 0 ? items[index - 1] : null);
 	const next = $derived(index !== null && index < items.length - 1 ? items[index + 1] : null);
 
-	const src = (m: GalleryItem, variant: 'thumb' | 'original') => `/${slug}/medien/${m.id}/${variant}`;
+	const src = (m: GalleryItem, variant: 'thumb' | 'display' | 'original') => `/${slug}/medien/${m.id}/${variant}`;
 
 	let dialog: HTMLDivElement | undefined = $state();
 	let stageWidth = $state(0);
@@ -136,7 +136,15 @@
 	{#if m.kind === 'video'}
 		{#if active}
 			<!-- svelte-ignore a11y_media_has_caption -->
-			<video src={src(m, 'original')} poster={m.hasThumb ? src(m, 'thumb') : undefined} controls playsinline preload="metadata"></video>
+			<video poster={m.hasThumb ? src(m, 'thumb') : undefined} controls playsinline preload="metadata">
+				{#if m.originalType}
+					<!-- Original (z.B. HEVC vom iPhone), falls der Browser es kann, sonst die H.264-Version -->
+					<source src={src(m, 'original')} type={m.originalType} />
+					<source src={src(m, 'display')} type="video/mp4" />
+				{:else}
+					<source src={src(m, 'original')} />
+				{/if}
+			</video>
 		{:else if m.hasThumb}
 			<img src={src(m, 'thumb')} alt="" />
 		{/if}

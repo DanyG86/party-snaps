@@ -10,5 +10,10 @@ export type GalleryItem = {
 	likedByMe: boolean;
 	mine: boolean;
 	hasThumb: boolean;
+	/**
+	 * Nur Videos mit zusätzlicher H.264-Version: Typ des Originals inkl. Codec.
+	 * Der Player bietet dann Original und H.264-Version als Quellen an.
+	 */
+	originalType: string | null;
 	createdAt: string;
 };

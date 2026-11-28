@@ -181,6 +181,11 @@ export const media = pgTable(
 		originalKey: text('original_key').notNull(),
 		displayKey: text('display_key'),
 		displayMime: text('display_mime'),
+		/**
+		 * Videos: MIME-Typ inkl. Codec des Originals (z.B. video/mp4; codecs="hvc1…"),
+		 * gesetzt, wenn es zusätzlich eine H.264-Version (displayKey) gibt.
+		 */
+		originalType: text('original_type'),
 		thumbKey: text('thumb_key'),
 		sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
 		width: integer('width'),

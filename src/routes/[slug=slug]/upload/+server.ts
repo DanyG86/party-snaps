@@ -10,6 +10,7 @@ import { requireGuest } from '$lib/server/guest-context';
 import { keyFor, partyDir, tmpDir } from '$lib/server/media/storage';
 import { processUpload } from '$lib/server/media/process';
 import { sniff } from '$lib/server/media/sniff';
+import { enqueueVideo } from '$lib/server/media/transcode';
 import { limits } from '$lib/server/ratelimit';
 import { Semaphore } from '$lib/server/semaphore';
 
@@ -102,6 +103,9 @@ export async function POST(event) {
 		})
 		.returning();
 
+	// Prüfen, ob das Video überall abspielbar ist, sonst H.264-Version erzeugen (im Hintergrund).
+	if (m.kind === 'video') enqueueVideo(m.id);
+
 	return json({
 		id: m.id,
 		kind: m.kind,
@@ -114,6 +118,7 @@ export async function POST(event) {
 		likedByMe: false,
 		mine: true,
 		hasThumb: !!m.thumbKey,
+		originalType: null,
 		createdAt: m.createdAt.toISOString()
 	});
 }
