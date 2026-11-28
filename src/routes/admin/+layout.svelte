@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SOURCE_URL } from '$lib/source';
 	import { page } from '$app/state';
 	let { data, children } = $props();
 
@@ -33,7 +34,17 @@
 	{@render children()}
 </main>
 
+<footer class="container source"><a href={SOURCE_URL} rel="noopener" target="_blank">party-snaps · Quellcode (AGPL-3.0)</a></footer>
+
 <style>
+	.source {
+		padding: 24px 16px 32px;
+		font-size: 0.8rem;
+		text-align: center;
+	}
+	.source a {
+		color: var(--muted);
+	}
 	.topbar {
 		background: var(--surface);
 		border-bottom: 1px solid var(--border);

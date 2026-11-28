@@ -196,4 +196,7 @@ Bitte nicht als öffentliches Issue, sondern über
 
 ## Lizenz
 
-[MIT](LICENSE)
+[GNU AGPL-3.0](LICENSE). Du darfst party-snaps frei nutzen, verändern und weitergeben.
+Wer eine **veränderte** Version für andere über das Netz betreibt, muss deren Quellcode
+ebenfalls unter der AGPL bereitstellen. Den Link dafür in `src/lib/source.ts` anpassen
+(er erscheint unten in der Galerie und im Backend).
