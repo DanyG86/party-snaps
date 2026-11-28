@@ -100,9 +100,34 @@ npm run db:generate    # Migration nach Schemaänderung erzeugen (drizzle/)
 Migrationen laufen beim Start der App automatisch.
 
 **GitHub Actions:** `.github/workflows/docker.yml` prüft und testet jeden Push und
-veröffentlicht bei Pushes auf `main` (und Tags `v*`) das Image als
-`ghcr.io/danyg86/party-snaps`. Nach dem ersten Lauf das Paket unter GitHub → Packages
-ggf. auf „public“ stellen oder auf dem Server `docker login ghcr.io` ausführen.
+baut das Image `ghcr.io/danyg86/party-snaps`:
+
+| Tag | Inhalt |
+| --- | --- |
+| `latest` | neuestes Release (für automatische Updates) |
+| `0.1.0`, `0.1` | feste Release-Versionen |
+| `edge` | aktueller Stand von `main`, nicht für Produktion |
+
+**Release erstellen:** Version in `package.json` erhöhen, committen, Tag setzen und pushen
+(`git tag v0.2.0 && git push origin v0.2.0`), dann auf GitHub ein Release zum Tag anlegen.
+
+## Automatische Updates
+
+Da das Paket privat ist, braucht der Server einmalig einen Login bei ghcr.io mit einem
+GitHub-Token (classic, nur Scope `read:packages`):
+
+```bash
+echo <TOKEN> | docker login ghcr.io -u DanyG86 --password-stdin
+```
+
+Danach z.B. per Cron täglich um 4 Uhr das neueste Release ziehen:
+
+```cron
+0 4 * * * cd /opt/port_vol/party-snaps-test && docker compose pull -q && docker compose up -d && docker image prune -f
+```
+
+Datenbank-Migrationen laufen beim Start automatisch. Für einen festen Stand statt
+`latest` in der `.env` z.B. `PARTY_SNAPS_IMAGE=ghcr.io/danyg86/party-snaps:0.1.0` setzen.
 
 Architektur und Erweiterungspunkte: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
 
