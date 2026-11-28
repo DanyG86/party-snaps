@@ -1,20 +1,20 @@
 import { createReadStream } from 'node:fs';
 import { mkdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { SLUG_RE } from '$lib/slug';
 import { config } from '../env';
 
 /**
  * Medien liegen im Dateisystem unter MEDIA_DIR/<party-slug>/<datei>.
  * Pfade in der Datenbank sind immer relativ ("<party-slug>/<datei>").
  */
-const SLUG = /^[a-z0-9][a-z0-9-]{2,39}$/;
 
 export function mediaRoot() {
 	return path.resolve(config.mediaDir);
 }
 
 export async function partyDir(slug: string) {
-	if (!SLUG.test(slug)) throw new Error('Ungültiger Party-Pfad');
+	if (!SLUG_RE.test(slug)) throw new Error('Ungültiger Party-Pfad');
 	const dir = path.join(mediaRoot(), slug);
 	await mkdir(dir, { recursive: true, mode: 0o750 });
 	return dir;
@@ -41,7 +41,7 @@ export async function removeKeys(keys: (string | null | undefined)[]) {
 }
 
 export async function removePartyDir(slug: string) {
-	if (!SLUG.test(slug)) return;
+	if (!SLUG_RE.test(slug)) return;
 	await rm(path.join(mediaRoot(), slug), { recursive: true, force: true });
 }
 

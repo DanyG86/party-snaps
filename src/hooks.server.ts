@@ -48,7 +48,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (!origin || origin !== url.origin) error(403, 'Ungültige Herkunft der Anfrage');
 		// Große Bodies nur am Upload-Endpunkt zulassen (der streamt auf die Platte).
 		// Alles andere (Formulare, JSON) ist klein und wird im Speicher gelesen.
-		const isUpload = /^\/[a-z0-9-]+\/upload$/.test(url.pathname);
+		const isUpload = event.route.id === '/[slug=slug]/upload';
 		const len = Number(request.headers.get('content-length') ?? 0);
 		if (!isUpload && (len > MAX_FORM_BYTES || (!request.headers.has('content-length') && request.body))) {
 			error(413, 'Anfrage zu groß');

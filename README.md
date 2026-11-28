@@ -1,57 +1,130 @@
 # party-snaps
 
-Fotos und Videos einer Feier gemeinsam sammeln. Gäste scannen einen QR-Code, geben ihren Namen ein und laden Bilder und Videos hoch. Alle Gäste sehen die Galerie und können liken. Organisatoren sehen, wer was hochgeladen hat, und laden alles als ZIP herunter.
+**Fotos und Videos einer Feier gemeinsam sammeln – selbst gehostet, ohne App, ohne Konto für Gäste.**
 
-- **Gäste:** kein Konto, kein Passwort. Zugang nur über den QR-Code der Party.
-- **Organisatoren:** gestalten ihre Party (28 Designs, Überschrift, Untertitel, Datum), verwalten Galerie und Gäste, laden den QR-Code herunter.
-- **Admins:** sehen alle Partys, legen Partys an, laden Organisatoren ein, stellen Upload-Limits pro Party ein.
-- **Anmeldung im Backend:** Benutzername + Passwort mit Pflicht-2FA (Passkey empfohlen, alternativ Authenticator-App) oder direkt per Passkey.
+Gäste scannen einen QR-Code, geben ihren Namen ein und laden Bilder und Videos direkt aus dem
+Browser hoch. Alle Gäste sehen die gemeinsame Galerie und können liken. Organisatoren sehen, wer
+was hochgeladen hat, verwalten Galerie und Gäste und laden am Ende alles als ZIP herunter.
+
+## Funktionen
+
+**Für Gäste**
+- Zugang nur über den QR-Code der Feier, kein Konto, kein Passwort
+- Fotos und Videos direkt vom Handy, auch HEIC-Fotos und HEVC/HDR-Videos vom iPhone
+- Galerie mit kleinen Vorschaubildern, Großansicht in Originalauflösung, Wischen am Handy
+- Likes, eigene Uploads löschen, Filter „Meine“
+
+**Für Organisatoren**
+- 28 Designs (Hochzeit, Geburtstag, Taufe, Jubiläum, Firmenfeier …), Überschrift, Untertitel, Datum
+- QR-Code als PNG/SVG zum Ausdrucken, Schlüssel jederzeit neu erzeugen
+- Uploads schließen, Ablaufdatum für den Gastzugang, Gäste sperren, alles als ZIP herunterladen
+
+**Für Admins**
+- Übersicht über alle Partys, Partys anlegen, Organisatoren per Einladungslink hinzufügen
+- Upload-Limits pro Party (Standard 50 MB je Bild, 300 MB je Video)
+
+**Sicherheit**
+- Backend-Anmeldung mit Passwort und Pflicht-2FA (Passkey empfohlen, alternativ Authenticator-App) oder direkt per Passkey
+- Metadaten (EXIF, GPS-Ort) werden aus allen Fotos und Videos entfernt
+- Details in [docs/SICHERHEIT.md](docs/SICHERHEIT.md)
 
 ## Schnellstart (Docker Compose)
 
-```bash
-cp .env.example .env
-# .env ausfüllen:
-#   SITE_URL          öffentliche Adresse, z.B. https://party-snaps.example.de
-#   APP_SECRET        openssl rand -base64 48
-#   SETUP_TOKEN       openssl rand -hex 24
-#   POSTGRES_PASSWORD openssl rand -hex 24
+Voraussetzungen: Docker mit Compose-Plugin und ein Reverse Proxy mit HTTPS
+(nginx, Traefik, Caddy …). Passkeys funktionieren nur über HTTPS.
 
+```bash
+git clone https://github.com/DanyG86/party-snaps.git
+cd party-snaps
+cp .env.example .env
+```
+
+In der `.env` mindestens ausfüllen:
+
+| Variable | Inhalt |
+| --- | --- |
+| `SITE_URL` | öffentliche Adresse, z.B. `https://fotos.example.org` |
+| `APP_SECRET` | `openssl rand -base64 48` – **danach nie mehr ändern** |
+| `POSTGRES_PASSWORD` | `openssl rand -hex 24` |
+| `SETUP_TOKEN` | optional, `openssl rand -hex 24`; leer = wird erzeugt und ins Log geschrieben |
+
+```bash
 mkdir -p Media data/postgres
 sudo chown 1000:1000 Media        # muss zu PUID/PGID in der .env passen
 
-docker compose pull               # fertiges Image (sobald die GitHub-Action läuft)
-# oder lokal bauen:  docker compose build
+docker compose pull               # fertiges Image von ghcr.io
+# oder selbst bauen:  docker compose build
 docker compose up -d
 docker compose logs -f app
 ```
 
-Danach `https://<SITE_URL>/setup` öffnen, den `SETUP_TOKEN` aus der `.env` eingeben (ist er leer, steht ein automatisch erzeugter Token im Log: `docker logs party-snaps-app`) und den ersten Admin anlegen. Die Setup-Seite ist gesperrt, sobald ein Benutzer existiert. Anschließend wird die Einrichtung eines Passkeys oder einer Authenticator-App erzwungen.
+Danach `<SITE_URL>/setup` öffnen, den Setup-Token eingeben (aus der `.env` oder aus
+`docker logs party-snaps-app`) und den ersten Admin anlegen. Die Setup-Seite ist gesperrt,
+sobald ein Benutzer existiert. Anschließend wird die Einrichtung eines Passkeys oder einer
+Authenticator-App erzwungen.
 
 ### Container
 
 | Container          | Aufgabe                         |
 | ------------------ | ------------------------------- |
-| `party-snaps-app`  | Web-App (Node.js, Port 3000)    |
-| `party-snaps-db`   | PostgreSQL 17                   |
+| `party-snaps-app`  | Web-App (Node.js, Port 3000 im Container) |
+| `party-snaps-db`   | PostgreSQL 17, nur im internen Docker-Netz |
+
+Auf dem Host lauscht die App auf `APP_BIND:APP_PORT` (Standard `127.0.0.1:3000`).
 
 ### Reverse Proxy
 
-Die App lauscht standardmäßig auf `127.0.0.1:3000`. Der Proxy muss
-`X-Forwarded-For` setzen und große Uploads zulassen, zum Beispiel:
+Der Proxy muss `X-Forwarded-For` setzen, große Uploads zulassen und lange Übertragungen
+erlauben. Beispiel für nginx:
 
 ```nginx
-client_max_body_size 1G;          # >= größtes Video-Limit
-proxy_request_buffering off;      # Uploads direkt durchreichen
-proxy_read_timeout 3600s;        # große Videos über langsame Leitungen
-proxy_send_timeout 3600s;
-proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-proxy_set_header Host $host;
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name fotos.example.org;
+    # ssl_certificate …; ssl_certificate_key …;
+
+    client_max_body_size 350m;        # >= größtes Video-Limit
+    proxy_request_buffering off;      # Uploads direkt an die App streamen
+    proxy_buffering off;              # Video-Streaming
+    proxy_read_timeout 3600s;         # große Videos über langsame Leitungen
+    proxy_send_timeout 3600s;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
 ```
 
 Bei Traefik/Caddy entsprechend das Body-Limit erhöhen. Hängt der Proxy in einem
-Docker-Netz, in `compose.yaml` das Netz `proxy` einkommentieren und `APP_BIND`
-anpassen.
+Docker-Netz, in `compose.yaml` das Netz `proxy` einkommentieren und `APP_BIND` anpassen.
+Mehrere Proxies hintereinander: `TRUST_PROXY_HOPS` in der `.env` erhöhen.
+
+## Updates
+
+Images liegen unter `ghcr.io/danyg86/party-snaps`:
+
+| Tag | Inhalt |
+| --- | --- |
+| `latest` | neuestes Release |
+| `1.2.3`, `1.2` | feste Release-Versionen |
+| `edge` | aktueller Stand von `main`, nicht für Produktion |
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+Datenbank-Migrationen laufen beim Start automatisch. Für automatische Updates z.B. per Cron:
+
+```cron
+0 4 * * * cd /pfad/zu/party-snaps && docker compose pull -q && docker compose up -d && docker image prune -f
+```
+
+Für einen festen Stand statt `latest` in der `.env` z.B. `PARTY_SNAPS_IMAGE=ghcr.io/danyg86/party-snaps:1.0.3` setzen.
 
 ## Medien
 
@@ -65,17 +138,17 @@ Media/
     2026-11-28_AbC123.display.webp   Anzeigeversion
     2026-11-28_AbC123.thumb.webp     Vorschaubild
     2026-11-28_XyZ789.mp4            Video (Metadaten/Ort entfernt)
+    2026-11-28_XyZ789.h264.mp4       H.264-Version, falls nötig
 ```
 
-Der Ordnername entspricht dem generischen Pfad der Party in der Adresse
-(`https://party-snaps.example.de/party-k7m2x9`). Er verrät nichts über die echte Feier.
+Der Ordnername entspricht dem zufälligen Pfad der Party in der Adresse
+(`https://fotos.example.org/party-k7m2x9`). Er verrät nichts über die echte Feier.
 
-Unterstützt: JPEG, PNG, WebP, GIF, HEIC/HEIF (iPhone, wird zu JPEG), MP4, MOV (wird ohne Neukodierung zu MP4), WebM.
-Videos, die nicht schon H.264 sind (z.B. HEVC/HDR vom iPhone), bekommen im Hintergrund
-zusätzlich eine H.264-Version (max. 1080p, `*.h264.mp4`). Browser, die das Original nicht
-abspielen können (Firefox, ältere Android-Geräte), bekommen automatisch diese Version.
-In der Galerie werden kleine Vorschaubilder geladen, das Original erst beim Antippen.
-Limits pro Party im Backend (Standard 50 MB Bilder, 300 MB Videos).
+- **Formate:** JPEG, PNG, WebP, GIF, HEIC/HEIF (wird zu JPEG), MP4, MOV (wird ohne Neukodierung zu MP4), WebM.
+- **Videos:** Ist ein Video nicht schon H.264 (z.B. HEVC/HDR vom iPhone), erzeugt die App im
+  Hintergrund zusätzlich eine H.264-Version (max. 1080p). Browser, die das Original nicht
+  abspielen können (Firefox, ältere Android-Geräte), bekommen automatisch diese Version.
+- **Galerie:** kleine Vorschaubilder, das Original erst beim Antippen.
 
 ## Zugang nur per QR-Code: was technisch geht
 
@@ -89,59 +162,38 @@ oder Copy & Paste geöffnet wird, kann kein Server unterscheiden. Umgesetzt ist:
 - Optionales Ablaufdatum für den Gastzugang, Uploads separat schließbar.
 - Rate-Limits gegen Durchprobieren, `noindex` überall, kein öffentliches Verzeichnis der Partys.
 
-Mehr dazu in [docs/SICHERHEIT.md](docs/SICHERHEIT.md).
+## Backup
+
+Drei Dinge sichern:
+
+1. den Ordner `MEDIA_PATH`
+2. die Datenbank: `docker exec party-snaps-db pg_dump -U partysnaps partysnaps > backup.sql`
+3. die `.env` – ohne `APP_SECRET` lassen sich gespeicherte QR-Codes und 2FA-Secrets nicht mehr entschlüsseln
 
 ## Entwicklung
 
+Benötigt Node.js 22, PostgreSQL und ffmpeg.
+
 ```bash
 npm install
-cp .env.example .env   # DATABASE_URL, APP_SECRET, SETUP_TOKEN, SITE_URL=http://localhost:5173
+cp .env.example .env   # DATABASE_URL, APP_SECRET, SITE_URL=http://localhost:5173 setzen
 npm run dev
 npm run check          # Typprüfung
 npm test               # Unit-Tests
 npm run db:generate    # Migration nach Schemaänderung erzeugen (drizzle/)
 ```
 
-Migrationen laufen beim Start der App automatisch.
+Die GitHub-Action `.github/workflows/docker.yml` prüft und testet jeden Push und Pull Request
+und baut das Image. Ein Release entsteht über einen Tag `vX.Y.Z` mit zugehörigem GitHub-Release
+(vorher die Version in `package.json` anheben).
 
-**GitHub Actions:** `.github/workflows/docker.yml` prüft und testet jeden Push und
-baut das Image `ghcr.io/danyg86/party-snaps`:
+Aufbau und Erweiterungspunkte: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
 
-| Tag | Inhalt |
-| --- | --- |
-| `latest` | neuestes Release (für automatische Updates) |
-| `0.1.0`, `0.1` | feste Release-Versionen |
-| `edge` | aktueller Stand von `main`, nicht für Produktion |
+## Sicherheitslücken melden
 
-**Release erstellen:** Version in `package.json` erhöhen, committen, Tag setzen und pushen
-(`git tag v0.2.0 && git push origin v0.2.0`), dann auf GitHub ein Release zum Tag anlegen.
+Bitte nicht als öffentliches Issue, sondern über
+[GitHub Security Advisories](https://github.com/DanyG86/party-snaps/security/advisories/new) melden.
 
-## Automatische Updates
+## Lizenz
 
-Da das Paket privat ist, braucht der Server einmalig einen Login bei ghcr.io mit einem
-GitHub-Token (classic, nur Scope `read:packages`):
-
-```bash
-echo <TOKEN> | docker login ghcr.io -u DanyG86 --password-stdin
-```
-
-Danach z.B. per Cron täglich um 4 Uhr das neueste Release ziehen:
-
-```cron
-0 4 * * * cd /opt/port_vol/party-snaps-test && docker compose pull -q && docker compose up -d && docker image prune -f
-```
-
-Datenbank-Migrationen laufen beim Start automatisch. Für einen festen Stand statt
-`latest` in der `.env` z.B. `PARTY_SNAPS_IMAGE=ghcr.io/danyg86/party-snaps:0.1.0` setzen.
-
-Architektur und Erweiterungspunkte: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
-
-## Backup
-
-Zwei Dinge sichern: den Ordner `MEDIA_PATH` und die Datenbank
-
-```bash
-docker exec party-snaps-db pg_dump -U partysnaps partysnaps > backup.sql
-```
-
-sowie die `.env` (ohne `APP_SECRET` lassen sich gespeicherte QR-Codes und 2FA-Secrets nicht mehr entschlüsseln).
+[MIT](LICENSE)

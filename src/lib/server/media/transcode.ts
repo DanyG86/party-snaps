@@ -1,7 +1,7 @@
 import { rename, rm } from 'node:fs/promises';
 import { and, eq, isNull } from 'drizzle-orm';
 import { db, schema } from '$lib/server/db';
-import { run } from './process';
+import { probeVideo, run, type VideoStream } from './process';
 import { resolveKey } from './storage';
 
 /*
@@ -20,10 +20,9 @@ import { resolveKey } from './storage';
 const MAX_SIDE = 1920;
 const TIMEOUT_MS = 60 * 60_000;
 
-type Stream = { codec_type?: string; codec_name?: string; profile?: string; level?: number; pix_fmt?: string; color_transfer?: string };
 
 /** MIME-Typ mit Codec-Angabe, damit der Browser vorab weiß, ob er das Original kann. */
-function typeWithCodec(v: Stream, file: string): string | null {
+function typeWithCodec(v: VideoStream, file: string): string | null {
 	const level = v.level && v.level > 0 ? v.level : 153;
 	if (v.codec_name === 'hevc') return /main 10/i.test(v.profile ?? '') ? `video/mp4; codecs="hvc1.2.4.L${level}.B0"` : `video/mp4; codecs="hvc1.1.6.L${level}.B0"`;
 	if (v.codec_name === 'vp9') return 'video/webm; codecs="vp9"';
@@ -79,8 +78,7 @@ async function handle(id: string) {
 	if (!m || m.kind !== 'video' || m.displayKey) return;
 
 	const input = resolveKey(m.originalKey);
-	const probe = JSON.parse(await run('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', input], 30_000)) as { streams?: Stream[] };
-	const v = probe.streams?.find((s) => s.codec_type === 'video');
+	const { video: v } = await probeVideo(input);
 	if (!v) return;
 
 	const hdr = v.color_transfer === 'smpte2084' || v.color_transfer === 'arib-std-b67';

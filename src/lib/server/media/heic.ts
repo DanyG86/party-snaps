@@ -1,9 +1,10 @@
 import { createRequire } from 'node:module';
 import { Worker } from 'node:worker_threads';
 
-export type RawImage = { width: number; height: number; data: Buffer };
+type RawImage = { width: number; height: number; data: Buffer };
 
-const MAX_PIXELS = 100_000_000;
+/** Obergrenze gegen Dekompressionsbomben (gilt für alle Bildformate). */
+export const MAX_PIXELS = 100_000_000;
 
 /*
  * HEIC/HEIF (iPhone-Fotos) dekodieren. sharp bringt aus Lizenzgründen keinen

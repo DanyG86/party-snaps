@@ -1,11 +1,31 @@
-import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, inArray, lt, sql } from 'drizzle-orm';
 import type { GalleryItem } from '$lib/types';
 import { db, schema } from './db';
 import { removeKeys } from './media/storage';
 import type { Media } from './db/schema';
 
-
 const PAGE = 60;
+
+/** Datenbankzeile → Galerie-Eintrag, wie ihn Gäste sehen. */
+export function toGalleryItem(r: Media & { liked: boolean }, viewerGuestId?: string): GalleryItem {
+	// originalType nur, wenn es eine eigene H.264-Version gibt (displayKey = originalKey heißt: Original läuft überall).
+	const hasFallback = r.kind === 'video' && !!r.displayKey && r.displayKey !== r.originalKey;
+	return {
+		id: r.id,
+		kind: r.kind,
+		guestName: r.guestName,
+		guestId: r.guestId,
+		width: r.width,
+		height: r.height,
+		durationSec: r.durationSec,
+		likeCount: r.likeCount,
+		likedByMe: Boolean(r.liked),
+		mine: !!viewerGuestId && r.guestId === viewerGuestId,
+		hasThumb: !!r.thumbKey,
+		originalType: hasFallback ? (r.originalType ?? 'video/x-unsupported') : null,
+		createdAt: r.createdAt.toISOString()
+	};
+}
 
 export async function listMedia(partyId: string, opts: { viewerGuestId?: string; guestId?: string; before?: string } = {}) {
 	const m = schema.media;
@@ -20,42 +40,13 @@ export async function listMedia(partyId: string, opts: { viewerGuestId?: string;
 		: sql<boolean>`false`;
 
 	const rows = await db
-		.select({
-			id: m.id,
-			kind: m.kind,
-			guestName: m.guestName,
-			guestId: m.guestId,
-			width: m.width,
-			height: m.height,
-			durationSec: m.durationSec,
-			likeCount: m.likeCount,
-			thumbKey: m.thumbKey,
-			originalKey: m.originalKey,
-			displayKey: m.displayKey,
-			originalType: m.originalType,
-			createdAt: m.createdAt,
-			liked
-		})
+		.select({ ...getTableColumns(m), liked })
 		.from(m)
 		.where(and(...conds))
 		.orderBy(desc(m.createdAt))
 		.limit(PAGE + 1);
 
-	const items: GalleryItem[] = rows.slice(0, PAGE).map((r) => ({
-		id: r.id,
-		kind: r.kind,
-		guestName: r.guestName,
-		guestId: r.guestId,
-		width: r.width,
-		height: r.height,
-		durationSec: r.durationSec,
-		likeCount: r.likeCount,
-		likedByMe: Boolean(r.liked),
-		mine: !!opts.viewerGuestId && r.guestId === opts.viewerGuestId,
-		hasThumb: !!r.thumbKey,
-		originalType: r.kind === 'video' && r.displayKey && r.displayKey !== r.originalKey ? (r.originalType ?? 'video/x-unsupported') : null,
-		createdAt: r.createdAt.toISOString()
-	}));
+	const items = rows.slice(0, PAGE).map((r) => toGalleryItem(r, opts.viewerGuestId));
 	return { items, nextBefore: rows.length > PAGE ? items[items.length - 1].createdAt : null };
 }
 

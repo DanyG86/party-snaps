@@ -36,6 +36,8 @@ describe('sniff', () => {
 		expect(sniff(pad([0x89, 0x50, 0x4e, 0x47]))?.mime).toBe('image/png');
 		expect(sniff(new Uint8Array([0, 0, 0, 0x18, ...Buffer.from('ftypqt  '), 0, 0, 0, 0]))?.mime).toBe('video/quicktime');
 		expect(sniff(new Uint8Array([0, 0, 0, 0x18, ...Buffer.from('ftypheic'), 0, 0, 0, 0]))?.mime).toBe('image/heic');
+		expect(sniff(new Uint8Array([0, 0, 0, 0x1c, ...Buffer.from('ftypmif1'), 0, 0, 0, 0, ...Buffer.from('mif1avifmiaf')]))?.mime).toBe('image/avif');
+		expect(sniff(new Uint8Array([0, 0, 0, 0x1c, ...Buffer.from('ftypmif1'), 0, 0, 0, 0, ...Buffer.from('mif1heicmiaf')]))?.mime).toBe('image/heic');
 		expect(sniff(pad(Array.from(Buffer.from('<svg xmlns')))) ).toBeNull();
 		expect(sniff(pad(Array.from(Buffer.from('<html>'))))).toBeNull();
 	});

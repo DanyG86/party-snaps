@@ -2,7 +2,7 @@ import { authenticator } from 'otplib';
 import { eq } from 'drizzle-orm';
 import QRCode from 'qrcode';
 import { db, schema } from '../db';
-import { decrypt, encrypt } from '../crypto';
+import { decrypt } from '../crypto';
 import { config } from '../env';
 import type { User } from '../db/schema';
 
@@ -35,8 +35,4 @@ export async function verifyUserTotp(user: User, code: string): Promise<boolean>
 	if (user.totpLastStep !== null && step <= user.totpLastStep) return false;
 	await db.update(schema.users).set({ totpLastStep: step }).where(eq(schema.users.id, user.id));
 	return true;
-}
-
-export function encryptSecret(secret: string) {
-	return encrypt(secret);
 }
