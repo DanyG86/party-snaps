@@ -193,3 +193,7 @@ Aufbau und Erweiterungspunkte: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
 
 Bitte nicht als öffentliches Issue, sondern über
 [GitHub Security Advisories](https://github.com/DanyG86/party-snaps/security/advisories/new) melden.
+
+## Lizenz
+
+[MIT](LICENSE)
