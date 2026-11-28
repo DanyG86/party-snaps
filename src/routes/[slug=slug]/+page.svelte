@@ -12,7 +12,6 @@
 	import PartyHeader from '$lib/components/guest/PartyHeader.svelte';
 	import Uploader from '$lib/components/guest/Uploader.svelte';
 	import Lightbox from '$lib/components/guest/Lightbox.svelte';
-	import { SOURCE_URL } from '$lib/source';
 	import type { GalleryItem } from '$lib/types';
 
 	let { data, form } = $props();
@@ -170,7 +169,6 @@
 					<div class="more"><button class="btn secondary" type="button" onclick={more} disabled={loadingMore}>{loadingMore ? 'Lädt …' : 'Mehr anzeigen'}</button></div>
 				{/if}
 			{/if}
-			<footer class="source"><a href={SOURCE_URL} rel="noopener" target="_blank">party-snaps · Quellcode</a></footer>
 		</main>
 
 		{#if data.mode === 'guest' && party.uploadsOpen}
@@ -184,15 +182,6 @@
 </div>
 
 <style>
-	.source {
-		margin: 32px 0 96px;
-		font-size: 0.75rem;
-		text-align: center;
-		opacity: 0.6;
-	}
-	.source a {
-		color: inherit;
-	}
 	.party {
 		min-height: 100dvh;
 		background: linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
