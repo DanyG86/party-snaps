@@ -34,7 +34,7 @@ export const load: PageServerLoad = async ({ locals, cookies, url }) => {
 		}
 	}
 	return {
-		passkeys: passkeys.map((p) => ({ ...p, id: p.id })),
+		passkeys,
 		totpEnabled: user.totpEnabled,
 		totpSetup,
 		sessions,

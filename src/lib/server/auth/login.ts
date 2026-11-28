@@ -24,21 +24,19 @@ export async function checkCredentials(username: string, password: string, ip: s
 		.from(schema.users)
 		.where(sql`lower(${schema.users.username}) = ${username.toLowerCase()}`)
 		.limit(1);
-	if (!user || user.disabled) {
-		await burnPasswordTime(password);
-		return null;
-	}
-	if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+	if (!user || user.disabled || (user.lockedUntil && user.lockedUntil.getTime() > Date.now())) {
+		// Gleiche Antwortzeit wie bei falschem Passwort, damit nichts über das Konto verraten wird.
 		await burnPasswordTime(password);
 		return null;
 	}
 	if (!(await verifyPassword(user.passwordHash, password))) {
 		const failed = user.failedLogins + 1;
+		const lock = failed >= MAX_FAILED;
 		await db
 			.update(schema.users)
-			.set({ failedLogins: failed >= MAX_FAILED ? 0 : failed, lockedUntil: failed >= MAX_FAILED ? new Date(Date.now() + LOCK_MS) : null })
+			.set({ failedLogins: lock ? 0 : failed, lockedUntil: lock ? new Date(Date.now() + LOCK_MS) : null })
 			.where(eq(schema.users.id, user.id));
-		await audit(failed >= MAX_FAILED ? 'login.locked' : 'login.failed', { userId: user.id, ip });
+		await audit(lock ? 'login.locked' : 'login.failed', { userId: user.id, ip });
 		return null;
 	}
 	return user;

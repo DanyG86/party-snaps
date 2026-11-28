@@ -6,6 +6,7 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { db, schema } from '$lib/server/db';
 import { randomToken } from '$lib/server/crypto';
+import { toGalleryItem } from '$lib/server/gallery';
 import { requireGuest } from '$lib/server/guest-context';
 import { keyFor, partyDir, tmpDir } from '$lib/server/media/storage';
 import { processUpload } from '$lib/server/media/process';
@@ -14,10 +15,8 @@ import { enqueueVideo } from '$lib/server/media/transcode';
 import { limits } from '$lib/server/ratelimit';
 import { Semaphore } from '$lib/server/semaphore';
 
-const processing = new Semaphore(2);
-
-const MIME_BY_EXT: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
-const mimeFor = (file: string, fallback: string) => MIME_BY_EXT[file.split('.').pop() ?? ''] ?? fallback;
+// Getrennte Begrenzung, damit lange Video-Remuxe keine Foto-Uploads blockieren.
+const processing = { image: new Semaphore(2), video: new Semaphore(1) };
 const MB = 1024 * 1024;
 
 /**
@@ -76,11 +75,9 @@ export async function POST(event) {
 	const base = `${new Date().toISOString().slice(0, 10)}_${randomToken(9)}`;
 	let result;
 	try {
-		result = await processing.run(() => processUpload(tmp, dir, base, type));
+		result = await processing[type.kind].run(() => processUpload(tmp, dir, base, type));
 	} catch (err) {
 		console.warn('[upload] Verarbeitung fehlgeschlagen', err);
-		await rm(tmp, { force: true });
-		await Promise.all(['jpg', 'png', 'gif', 'mp4', 'display.webp', 'thumb.webp', 'thumb.jpg', type.ext].map((e) => rm(path.join(dir, `${base}.${e}`), { force: true })));
 		error(422, 'Die Datei konnte nicht verarbeitet werden. Ist sie beschädigt?');
 	}
 
@@ -91,7 +88,7 @@ export async function POST(event) {
 			guestId: guest.id,
 			guestName: guest.name,
 			kind: type.kind,
-			mime: mimeFor(result.originalFile, type.mime),
+			mime: result.originalMime,
 			originalKey: keyFor(party.slug, result.originalFile),
 			displayKey: result.displayFile ? keyFor(party.slug, result.displayFile) : null,
 			displayMime: result.displayMime,
@@ -106,19 +103,5 @@ export async function POST(event) {
 	// Prüfen, ob das Video überall abspielbar ist, sonst H.264-Version erzeugen (im Hintergrund).
 	if (m.kind === 'video') enqueueVideo(m.id);
 
-	return json({
-		id: m.id,
-		kind: m.kind,
-		guestName: m.guestName,
-		guestId: m.guestId,
-		width: m.width,
-		height: m.height,
-		durationSec: m.durationSec,
-		likeCount: 0,
-		likedByMe: false,
-		mine: true,
-		hasThumb: !!m.thumbKey,
-		originalType: null,
-		createdAt: m.createdAt.toISOString()
-	});
+	return json(toGalleryItem({ ...m, liked: false }, guest.id));
 }

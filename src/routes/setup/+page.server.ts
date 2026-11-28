@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { count, sql } from 'drizzle-orm';
-import { timingSafeEqual } from 'node:crypto';
 import { db, schema } from '$lib/server/db';
+import { safeEqual } from '$lib/server/crypto';
 import { config } from '$lib/server/env';
 import { hashPassword, passwordProblem } from '$lib/server/auth/password';
 import { clientIp, finishLogin } from '$lib/server/auth/login';
@@ -15,12 +15,7 @@ async function setupOpen() {
 	return n === 0;
 }
 
-function tokenMatches(input: string) {
-	const expected = config.setupToken;
-	const a = Buffer.from(input);
-	const b = Buffer.from(expected);
-	return a.length === b.length && timingSafeEqual(a, b);
-}
+const tokenMatches = (input: string) => safeEqual(input, config.setupToken);
 
 export const load: PageServerLoad = async () => {
 	if (!(await setupOpen())) redirect(303, '/login');

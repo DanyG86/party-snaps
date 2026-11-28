@@ -89,7 +89,8 @@
 		const res = await fetch(`/${party.slug}/feed?${q}`);
 		if (res.ok) {
 			const r = await res.json();
-			items = [...items, ...r.items.filter((x: GalleryItem) => !items.some((i) => i.id === x.id))];
+			const known = new Set(items.map((i) => i.id));
+			items = [...items, ...r.items.filter((x: GalleryItem) => !known.has(x.id))];
 			nextBefore = r.nextBefore;
 		}
 		loadingMore = false;

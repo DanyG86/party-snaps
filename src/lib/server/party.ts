@@ -6,8 +6,7 @@ import { decrypt, encrypt, randomToken, sha256 } from './crypto';
 import { config } from './env';
 import type { Party, User } from './db/schema';
 
-/** Gültige Party-Pfade: Kleinbuchstaben, Ziffern, Bindestrich, 3–40 Zeichen. */
-export const SLUG_RE = /^[a-z0-9][a-z0-9-]{2,39}$/;
+import { SLUG_RE } from '$lib/slug';
 
 /** Pfade, die von der App selbst belegt sind. */
 const RESERVED = new Set([

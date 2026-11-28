@@ -1,5 +1,5 @@
 import type { Cookies } from '@sveltejs/kit';
-import { and, eq, gt, lt } from 'drizzle-orm';
+import { and, eq, gt, lt, ne } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { randomToken, sha256 } from '../crypto';
 import type { User } from '../db/schema';
@@ -62,10 +62,9 @@ export async function destroySession(cookies: Cookies) {
 }
 
 export async function destroyAllSessions(userId: string, exceptIdHash?: string) {
-	const rows = await db.select({ idHash: schema.sessions.idHash }).from(schema.sessions).where(eq(schema.sessions.userId, userId));
-	for (const r of rows) {
-		if (r.idHash !== exceptIdHash) await db.delete(schema.sessions).where(eq(schema.sessions.idHash, r.idHash));
-	}
+	await db
+		.delete(schema.sessions)
+		.where(and(eq(schema.sessions.userId, userId), exceptIdHash ? ne(schema.sessions.idHash, exceptIdHash) : undefined));
 }
 
 export async function purgeExpiredSessions() {

@@ -1,7 +1,7 @@
-import { error, json } from '@sveltejs/kit';
+import { json } from '@sveltejs/kit';
 import { registrationOptions } from '$lib/server/auth/webauthn';
+import { requireUser } from '$lib/server/guards';
 
 export async function POST({ locals, cookies }) {
-	if (!locals.user || !locals.authenticated) error(401, 'Nicht angemeldet');
-	return json(await registrationOptions(cookies, locals.user));
+	return json(await registrationOptions(cookies, requireUser(locals)));
 }

@@ -1,8 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
-import { timingSafeEqual } from 'node:crypto';
 import { db, schema } from '$lib/server/db';
-import { sha256 } from '$lib/server/crypto';
+import { safeEqual, sha256 } from '$lib/server/crypto';
 import { cleanGuestName, createGuest, forgetGuest, hasJoinTicket, issueJoinTicket, loadGuest, GUEST_NAME_MAX } from '$lib/server/guest';
 import { canManageParty, isGuestAccessOpen, partyBySlug } from '$lib/server/party';
 import { requireGuest, resolveViewer } from '$lib/server/guest-context';
@@ -15,9 +14,7 @@ import type { Actions, PageServerLoad } from './$types';
 
 function keyMatches(party: Party, key: string) {
 	if (key.length < 20 || key.length > 100) return false;
-	const a = Buffer.from(sha256(key));
-	const b = Buffer.from(party.guestTokenHash);
-	return a.length === b.length && timingSafeEqual(a, b);
+	return safeEqual(sha256(key), party.guestTokenHash);
 }
 
 function publicParty(party: Party) {

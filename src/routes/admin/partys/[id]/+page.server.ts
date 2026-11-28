@@ -14,30 +14,31 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals, params, cookies }) => {
 	const { user, party } = await requireManagedParty(locals, params.id);
 
-	const organizers = await db
-		.select({ id: schema.users.id, displayName: schema.users.displayName, username: schema.users.username })
-		.from(schema.partyOrganizers)
-		.innerJoin(schema.users, eq(schema.users.id, schema.partyOrganizers.userId))
-		.where(eq(schema.partyOrganizers.partyId, party.id))
-		.orderBy(asc(schema.users.displayName));
-
-	const allUsers =
+	// Unabhängige Abfragen parallel.
+	const [organizers, allUsers, [stats], [{ guests }], qrSvg] = await Promise.all([
+		db
+			.select({ id: schema.users.id, displayName: schema.users.displayName, username: schema.users.username })
+			.from(schema.partyOrganizers)
+			.innerJoin(schema.users, eq(schema.users.id, schema.partyOrganizers.userId))
+			.where(eq(schema.partyOrganizers.partyId, party.id))
+			.orderBy(asc(schema.users.displayName)),
 		user.role === 'admin'
-			? await db
+			? db
 					.select({ id: schema.users.id, displayName: schema.users.displayName, username: schema.users.username })
 					.from(schema.users)
 					.where(eq(schema.users.disabled, false))
 					.orderBy(asc(schema.users.displayName))
-			: [];
-
-	const [stats] = await db
-		.select({
-			media: sql<number>`count(*)::int`,
-			bytes: sql<number>`coalesce(sum(${schema.media.sizeBytes}), 0)::bigint`
-		})
-		.from(schema.media)
-		.where(eq(schema.media.partyId, party.id));
-	const [{ guests }] = await db.select({ guests: count() }).from(schema.guests).where(eq(schema.guests.partyId, party.id));
+			: Promise.resolve([]),
+		db
+			.select({
+				media: sql<number>`count(*)::int`,
+				bytes: sql<number>`coalesce(sum(${schema.media.sizeBytes}), 0)::bigint`
+			})
+			.from(schema.media)
+			.where(eq(schema.media.partyId, party.id)),
+		db.select({ guests: count() }).from(schema.guests).where(eq(schema.guests.partyId, party.id)),
+		guestQr(party, 'svg')
+	]);
 
 	return {
 		party: {
@@ -52,7 +53,7 @@ export const load: PageServerLoad = async ({ locals, params, cookies }) => {
 			maxImageMb: party.maxImageMb,
 			maxVideoMb: party.maxVideoMb
 		},
-		qrSvg: await guestQr(party, 'svg'),
+		qrSvg,
 		guestUrl: guestUrl(party),
 		partyUrl: partyUrl(party),
 		designs,

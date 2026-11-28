@@ -62,7 +62,8 @@ export async function loadGuest(cookies: Cookies, party: Party): Promise<Guest |
 		.limit(1);
 	if (!guest || guest.blocked || guest.generation !== party.guestGeneration || !isGuestAccessOpen(party)) return null;
 	if (Date.now() - guest.lastSeenAt.getTime() > 10 * 60_000) {
-		await db.update(schema.guests).set({ lastSeenAt: new Date() }).where(eq(schema.guests.id, guest.id));
+		// Nur informativ: nicht auf das Schreiben warten (spart Zeit bei jedem Medienabruf).
+		void db.update(schema.guests).set({ lastSeenAt: new Date() }).where(eq(schema.guests.id, guest.id)).catch(console.error);
 	}
 	return guest;
 }
