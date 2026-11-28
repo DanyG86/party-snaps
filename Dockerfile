@@ -27,6 +27,7 @@ ENV NODE_ENV=production \
     BODY_SIZE_LIMIT=Infinity \
     ADDRESS_HEADER=X-Forwarded-For \
     XFF_DEPTH=1 \
+    REQUEST_TIMEOUT=3600 \
     TZ=Europe/Berlin
 
 WORKDIR /app
@@ -34,6 +35,7 @@ COPY --from=build /app/build ./build
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/server.js ./server.js
 
 RUN mkdir -p /media && chown node:node /media
 USER node
@@ -43,4 +45,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["node", "build/index.js"]
+CMD ["node", "server.js"]

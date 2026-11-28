@@ -30,7 +30,8 @@
 - Dateityp wird anhand der Magic Bytes bestimmt, nicht über Dateiname oder Content-Type. SVG/HTML werden abgelehnt.
 - Upload wird gestreamt (kein Puffern im RAM), Größenlimit wird während des Streams geprüft.
 - Bilder werden mit sharp neu geschrieben: EXIF, GPS und andere Metadaten entfernt, Pixel-Limit gegen Dekompressionsbomben.
-- Videos werden ohne Neukodierung remuxt, dabei werden Metadaten (z.B. Aufnahmeort) entfernt. ffmpeg läuft mit Timeout.
+- Videos werden ohne Neukodierung remuxt (MOV → MP4), dabei werden Metadaten (z.B. Aufnahmeort) entfernt. ffmpeg läuft mit Timeout.
+- HEIC wird mit libheif (WebAssembly, eigener Worker-Thread mit Speicher- und Zeitlimit) dekodiert und als JPEG ohne Metadaten gespeichert.
 - Gleichzeitige Verarbeitung ist begrenzt (Semaphore).
 - Auslieferung nur an berechtigte Betrachter, mit `nosniff`, `Content-Security-Policy: sandbox` und festem Content-Type. Pfade werden gegen Path Traversal geprüft.
 

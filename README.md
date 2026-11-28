@@ -43,7 +43,8 @@ Die App lauscht standardmäßig auf `127.0.0.1:3000`. Der Proxy muss
 ```nginx
 client_max_body_size 1G;          # >= größtes Video-Limit
 proxy_request_buffering off;      # Uploads direkt durchreichen
-proxy_read_timeout 300s;
+proxy_read_timeout 3600s;        # große Videos über langsame Leitungen
+proxy_send_timeout 3600s;
 proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 proxy_set_header Host $host;
 ```
@@ -69,7 +70,8 @@ Media/
 Der Ordnername entspricht dem generischen Pfad der Party in der Adresse
 (`https://party-snaps.example.de/party-k7m2x9`). Er verrät nichts über die echte Feier.
 
-Unterstützt: JPEG, PNG, WebP, GIF, HEIC (sofern dekodierbar), MP4, MOV, WebM.
+Unterstützt: JPEG, PNG, WebP, GIF, HEIC/HEIF (iPhone, wird zu JPEG), MP4, MOV (wird ohne Neukodierung zu MP4), WebM.
+In der Galerie werden kleine Vorschaubilder geladen, das Original erst beim Antippen.
 Limits pro Party im Backend (Standard 50 MB Bilder, 300 MB Videos).
 
 ## Zugang nur per QR-Code: was technisch geht

@@ -34,7 +34,8 @@ export async function GET(event) {
 		mime = m.displayMime ?? 'image/webp';
 	} else {
 		key = m.originalKey;
-		mime = m.mime === 'image/heic' ? 'image/jpeg' : m.mime;
+		// Ältere Uploads: HEIC wurde als JPEG gespeichert, MOV spielen Browser als MP4 zuverlässiger ab.
+		mime = m.mime === 'image/heic' ? 'image/jpeg' : m.mime === 'video/quicktime' ? 'video/mp4' : m.mime;
 	}
 	if (!key) error(404, 'Nicht gefunden');
 

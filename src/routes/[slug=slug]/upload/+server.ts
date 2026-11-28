@@ -14,6 +14,9 @@ import { limits } from '$lib/server/ratelimit';
 import { Semaphore } from '$lib/server/semaphore';
 
 const processing = new Semaphore(2);
+
+const MIME_BY_EXT: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
+const mimeFor = (file: string, fallback: string) => MIME_BY_EXT[file.split('.').pop() ?? ''] ?? fallback;
 const MB = 1024 * 1024;
 
 /**
@@ -76,10 +79,8 @@ export async function POST(event) {
 	} catch (err) {
 		console.warn('[upload] Verarbeitung fehlgeschlagen', err);
 		await rm(tmp, { force: true });
-		await Promise.all(['jpg', 'png', 'gif', 'display.webp', 'thumb.webp', type.ext].map((e) => rm(path.join(dir, `${base}.${e}`), { force: true })));
-		error(422, type.mime === 'image/heic'
-			? 'HEIC-Bilder konnten nicht verarbeitet werden. Bitte in den Kamera-Einstellungen „Maximal kompatibel“ wählen oder als JPEG teilen.'
-			: 'Die Datei konnte nicht verarbeitet werden. Ist sie beschädigt?');
+		await Promise.all(['jpg', 'png', 'gif', 'mp4', 'display.webp', 'thumb.webp', 'thumb.jpg', type.ext].map((e) => rm(path.join(dir, `${base}.${e}`), { force: true })));
+		error(422, 'Die Datei konnte nicht verarbeitet werden. Ist sie beschädigt?');
 	}
 
 	const [m] = await db
@@ -89,7 +90,7 @@ export async function POST(event) {
 			guestId: guest.id,
 			guestName: guest.name,
 			kind: type.kind,
-			mime: result.originalFile.endsWith('.jpg') && type.kind === 'image' ? 'image/jpeg' : result.originalFile.endsWith('.png') ? 'image/png' : result.originalFile.endsWith('.gif') ? 'image/gif' : type.mime,
+			mime: mimeFor(result.originalFile, type.mime),
 			originalKey: keyFor(party.slug, result.originalFile),
 			displayKey: result.displayFile ? keyFor(party.slug, result.displayFile) : null,
 			displayMime: result.displayMime,

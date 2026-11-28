@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
+import { decodeHeic } from './heic';
 import type { Sniffed } from './sniff';
 
 sharp.cache(false);
@@ -50,51 +51,91 @@ export async function processUpload(tmpFile: string, dir: string, baseName: stri
 	return type.kind === 'image' ? processImage(tmpFile, dir, baseName, type) : processVideo(tmpFile, dir, baseName, type);
 }
 
+const SHARP_OPTS = { failOn: 'error', limitInputPixels: 100_000_000 } as const;
+
+/**
+ * Liefert eine Fabrik für sharp-Pipelines des Eingabebilds, bereits richtig
+ * gedreht. HEIC wird über libheif dekodiert (Drehung steckt dort im Container).
+ */
+async function openImage(tmpFile: string, type: Sniffed): Promise<() => sharp.Sharp> {
+	if (type.mime === 'image/heic') {
+		try {
+			const img = await decodeHeic(tmpFile);
+			return () => sharp(img.data, { raw: { width: img.width, height: img.height, channels: 4 }, limitInputPixels: 100_000_000 });
+		} catch (err) {
+			// z.B. AVIF in einem HEIF-Container: das kann sharp selbst.
+			console.warn('[media] libheif fehlgeschlagen, versuche sharp', err);
+		}
+	}
+	const animated = type.mime === 'image/gif';
+	await sharp(tmpFile, { ...SHARP_OPTS, animated }).metadata();
+	return () => sharp(tmpFile, { ...SHARP_OPTS, animated }).rotate();
+}
+
 async function processImage(tmpFile: string, dir: string, base: string, type: Sniffed): Promise<Processed> {
-	const input = sharp(tmpFile, { failOn: 'error', limitInputPixels: 100_000_000, animated: type.mime === 'image/gif' });
-	const meta = await input.metadata();
+	const input = await openImage(tmpFile, type);
 
-	const originalFile = `${base}.${type.ext === 'gif' ? 'gif' : type.ext === 'png' ? 'png' : 'jpg'}`;
-	const pipeline = sharp(tmpFile, { failOn: 'error', limitInputPixels: 100_000_000, animated: type.mime === 'image/gif' }).rotate();
-	// sharp entfernt Metadaten standardmäßig; .rotate() übernimmt die EXIF-Ausrichtung vorher.
-	if (type.ext === 'png') await pipeline.png().toFile(path.join(dir, originalFile));
-	else if (type.ext === 'gif') await pipeline.gif().toFile(path.join(dir, originalFile));
-	else await pipeline.jpeg({ quality: 92, mozjpeg: true }).toFile(path.join(dir, originalFile));
+	// Original ohne Metadaten neu schreiben (sharp übernimmt EXIF/GPS nur auf Wunsch).
+	// HEIC/WebP/AVIF werden zu JPEG, damit jeder Browser das Original anzeigen kann.
+	const ext = type.ext === 'gif' ? 'gif' : type.ext === 'png' ? 'png' : 'jpg';
+	const originalFile = `${base}.${ext}`;
+	const originalPath = path.join(dir, originalFile);
+	const pipeline = input();
+	const orig =
+		ext === 'png'
+			? await pipeline.png().toFile(originalPath)
+			: ext === 'gif'
+				? await pipeline.gif().toFile(originalPath)
+				: await pipeline.flatten({ background: '#ffffff' }).jpeg({ quality: 92, mozjpeg: true }).toFile(originalPath);
 
+	const animated = ext === 'gif';
 	const displayFile = `${base}.display.webp`;
-	const info = await sharp(path.join(dir, originalFile), { animated: type.mime === 'image/gif' })
+	await sharp(originalPath, { animated })
 		.resize({ width: DISPLAY_MAX, height: DISPLAY_MAX, fit: 'inside', withoutEnlargement: true })
 		.webp({ quality: 82 })
 		.toFile(path.join(dir, displayFile));
 
 	const thumbFile = `${base}.thumb.webp`;
-	await sharp(path.join(dir, originalFile))
+	await sharp(originalPath)
 		.resize({ width: THUMB_MAX, height: THUMB_MAX, fit: 'inside', withoutEnlargement: true })
-		.webp({ quality: 75 })
+		.webp({ quality: 72 })
 		.toFile(path.join(dir, thumbFile));
 
 	await rm(tmpFile, { force: true });
-	const rotated = (meta.orientation ?? 1) >= 5;
 	return {
 		originalFile,
 		displayFile,
 		displayMime: 'image/webp',
 		thumbFile,
-		width: info.width ?? (rotated ? meta.height : meta.width) ?? null,
-		height: info.height ?? (rotated ? meta.width : meta.height) ?? null,
+		width: orig.width ?? null,
+		height: animated && orig.pageHeight ? orig.pageHeight : (orig.height ?? null),
 		durationSec: null
 	};
+}
+
+type VideoStream = { codec_type?: string; width?: number; height?: number; tags?: { rotate?: string }; side_data_list?: { rotation?: number }[] };
+
+/** Breite/Höhe wie angezeigt (Hochkant-Videos vom Handy sind gedreht gespeichert). */
+function displaySize(v: VideoStream): [number | null, number | null] {
+	const rot = Number(v.side_data_list?.find((d) => d.rotation !== undefined)?.rotation ?? v.tags?.rotate ?? 0);
+	const w = v.width ?? null;
+	const h = v.height ?? null;
+	return Math.abs(rot) % 180 === 90 ? [h, w] : [w, h];
 }
 
 async function processVideo(tmpFile: string, dir: string, base: string, type: Sniffed): Promise<Processed> {
 	const probe = JSON.parse(
 		await run('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', tmpFile], 30_000)
-	) as { format?: { duration?: string }; streams?: { codec_type?: string; width?: number; height?: number }[] };
+	) as { format?: { duration?: string }; streams?: VideoStream[] };
 	const v = probe.streams?.find((s) => s.codec_type === 'video');
 	if (!v) throw new Error('Keine Videospur gefunden');
+	const [width, height] = displaySize(v);
 
-	const originalFile = `${base}.${type.ext}`;
-	const outPath = path.join(dir, originalFile);
+	// MOV (iPhone) wird ohne Neukodierung in MP4 umverpackt: gleicher Inhalt,
+	// aber von deutlich mehr Browsern abspielbar.
+	const ext = type.ext === 'webm' ? 'webm' : 'mp4';
+	let originalFile = `${base}.${ext}`;
+	let outPath = path.join(dir, originalFile);
 	try {
 		// Remux ohne Neukodierung, entfernt Metadaten wie Aufnahmeort.
 		const movflags = type.ext === 'webm' ? [] : ['-movflags', '+faststart'];
@@ -106,18 +147,25 @@ async function processVideo(tmpFile: string, dir: string, base: string, type: Sn
 		await rm(tmpFile, { force: true });
 	} catch (err) {
 		console.warn('[media] Remux fehlgeschlagen, speichere Original', err);
+		await rm(outPath, { force: true });
+		originalFile = `${base}.${type.ext}`;
+		outPath = path.join(dir, originalFile);
 		await rename(tmpFile, outPath);
 	}
 
 	const thumbFile = `${base}.thumb.webp`;
 	try {
 		const jpg = path.join(dir, `${base}.thumb.jpg`);
-		await run('ffmpeg', ['-v', 'error', '-y', '-ss', '0.5', '-i', outPath, '-frames:v', '1', '-vf', `scale='min(${THUMB_MAX},iw)':-2`, jpg], 60_000);
-		await sharp(jpg).webp({ quality: 75 }).toFile(path.join(dir, thumbFile));
+		// Drehung (Hochkant-Videos) wendet ffmpeg beim Dekodieren automatisch an.
+		const frame = (seek: string[]) =>
+			run('ffmpeg', ['-v', 'error', '-y', ...seek, '-i', outPath, '-frames:v', '1', '-vf', `scale='min(${THUMB_MAX},iw)':-2,format=yuvj420p`, jpg], 60_000);
+		const duration = Number(probe.format?.duration);
+		await frame(Number.isFinite(duration) && duration > 1.5 ? ['-ss', '0.5'] : []).catch(() => frame([]));
+		await sharp(jpg).resize({ width: THUMB_MAX, height: THUMB_MAX, fit: 'inside', withoutEnlargement: true }).webp({ quality: 72 }).toFile(path.join(dir, thumbFile));
 		await rm(jpg, { force: true });
 	} catch (err) {
 		console.warn('[media] Vorschaubild fehlgeschlagen', err);
-		return { originalFile, displayFile: null, displayMime: null, thumbFile: null, width: v.width ?? null, height: v.height ?? null, durationSec: null };
+		return { originalFile, displayFile: null, displayMime: null, thumbFile: null, width, height, durationSec: null };
 	}
 
 	const duration = Number(probe.format?.duration);
@@ -126,8 +174,8 @@ async function processVideo(tmpFile: string, dir: string, base: string, type: Sn
 		displayFile: null,
 		displayMime: null,
 		thumbFile,
-		width: v.width ?? null,
-		height: v.height ?? null,
+		width,
+		height,
 		durationSec: Number.isFinite(duration) ? Math.round(duration) : null
 	};
 }

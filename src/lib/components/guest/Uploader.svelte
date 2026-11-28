@@ -9,6 +9,17 @@
 	const PARALLEL = 2;
 	const active = $derived(jobs.filter((j) => j.status === 'wartet' || j.status === 'lädt' || j.status === 'verarbeitet').length);
 
+	// Viele Browser (v.a. am Desktop) liefern für HEIC/MOV keinen MIME-Typ.
+	// Der Server prüft den Inhalt ohnehin selbst, hier geht es nur um Limit und Vorschau.
+	const IMAGE_EXT = /\.(jpe?g|png|gif|webp|heic|heif|avif)$/i;
+	const VIDEO_EXT = /\.(mp4|m4v|mov|qt|webm|3gp)$/i;
+	const PREVIEWABLE = /^image\/(jpeg|png|gif|webp|avif)$/;
+	function kindOf(file: File): 'image' | 'video' | null {
+		if (file.type.startsWith('video/') || VIDEO_EXT.test(file.name)) return 'video';
+		if (file.type.startsWith('image/') || IMAGE_EXT.test(file.name)) return 'image';
+		return null;
+	}
+
 	function pick() {
 		input.click();
 	}
@@ -16,16 +27,17 @@
 	function add(files: FileList | null) {
 		if (!files) return;
 		for (const file of files) {
-			const isVideo = file.type.startsWith('video/');
+			const kind = kindOf(file);
+			const isVideo = kind === 'video';
 			const limit = (isVideo ? maxVideoMb : maxImageMb) * 1024 * 1024;
 			const job: UploadJob = { id: crypto.randomUUID(), file, progress: 0, status: 'wartet' };
-			if (!file.type.startsWith('image/') && !isVideo) {
+			if (!kind) {
 				job.status = 'fehler';
 				job.error = 'Nur Bilder und Videos.';
 			} else if (file.size > limit) {
 				job.status = 'fehler';
 				job.error = `Zu groß (max. ${isVideo ? maxVideoMb : maxImageMb} MB).`;
-			} else if (file.type.startsWith('image/')) {
+			} else if (kind === 'image' && PREVIEWABLE.test(file.type)) {
 				job.preview = URL.createObjectURL(file);
 			}
 			jobs.push(job);
@@ -65,7 +77,7 @@
 	}
 </script>
 
-<input bind:this={input} class="sr-only" type="file" accept="image/*,video/*" multiple onchange={(e) => add(e.currentTarget.files)} tabindex="-1" aria-hidden="true" />
+<input bind:this={input} class="sr-only" type="file" accept="image/*,video/*,.heic,.heif,.mov,.mp4,.m4v,.webm" multiple onchange={(e) => add(e.currentTarget.files)} tabindex="-1" aria-hidden="true" />
 
 <button class="fab" type="button" onclick={pick} aria-label="Fotos oder Videos hochladen">
 	<span aria-hidden="true">＋</span><span class="txt">Fotos & Videos teilen</span>
@@ -77,7 +89,7 @@
 		{#each jobs as j (j.id)}
 			<div class="job" class:err={j.status === 'fehler'} class:done={j.status === 'fertig'}>
 				<div class="thumb">
-					{#if j.preview}<img src={j.preview} alt="" />{:else}<span>🎬</span>{/if}
+					{#if j.preview}<img src={j.preview} alt="" />{:else}<span>{kindOf(j.file) === 'video' ? '🎬' : '🖼'}</span>{/if}
 				</div>
 				<div class="body">
 					<div class="name">{j.file.name}</div>

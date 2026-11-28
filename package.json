@@ -1,6 +1,6 @@
 {
   "name": "party-snaps",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,7 +10,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "preview": "vite preview",
-    "start": "node build/index.js",
+    "start": "node server.js",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate"
@@ -42,6 +42,7 @@
     "@simplewebauthn/server": "13.3.3",
     "archiver": "7.0.1",
     "drizzle-orm": "0.45.4",
+    "heic-decode": "^2.1.0",
     "otplib": "12.0.1",
     "postgres": "3.4.9",
     "qrcode": "1.5.4",
