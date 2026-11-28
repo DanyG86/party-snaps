@@ -184,8 +184,8 @@ npm run db:generate    # Migration nach Schemaänderung erzeugen (drizzle/)
 ```
 
 Die GitHub-Action `.github/workflows/docker.yml` prüft und testet jeden Push und Pull Request
-und baut das Image. Ein Release entsteht über einen Tag `vX.Y.Z` mit zugehörigem GitHub-Release
-(vorher die Version in `package.json` anheben).
+und baut das Image. Ein Release entsteht über einen Tag `vX.Y.Z` mit zugehörigem GitHub-Release. Die Versionsnummer
+wird dabei aus dem Tag ins Image übernommen und unten im Backend sowie beim Start im Log angezeigt.
 
 Aufbau und Erweiterungspunkte: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
 

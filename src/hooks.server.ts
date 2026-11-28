@@ -15,6 +15,7 @@ export const init: ServerInit = async () => {
 	void config.appSecret;
 	void config.databaseUrl;
 	void config.origin;
+	console.log(`[party-snaps] Version ${config.version}`);
 	await runMigrations();
 	await mkdir(mediaRoot(), { recursive: true });
 	await mkdir(tmpDir(), { recursive: true });
