@@ -1,10 +1,24 @@
+# Abhängigkeiten und Build
 node_modules/
 build/
 .svelte-kit/
+coverage/
+
+# Konfiguration mit Geheimnissen
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+
+# Laufzeitdaten: Datenbank, Medien, Backups
 data/
+Media/
+/backup*.sql
+*.dump
+
+# Sonstiges
 *.log
 .DS_Store
-Media/
+.idea/
+.vscode/
