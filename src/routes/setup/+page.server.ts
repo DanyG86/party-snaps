@@ -17,7 +17,6 @@ async function setupOpen() {
 
 function tokenMatches(input: string) {
 	const expected = config.setupToken;
-	if (expected.length < 16) return false;
 	const a = Buffer.from(input);
 	const b = Buffer.from(expected);
 	return a.length === b.length && timingSafeEqual(a, b);
@@ -25,7 +24,7 @@ function tokenMatches(input: string) {
 
 export const load: PageServerLoad = async () => {
 	if (!(await setupOpen())) redirect(303, '/login');
-	return { tokenConfigured: config.setupToken.length >= 16 };
+	return { tokenFromEnv: config.setupTokenFromEnv };
 };
 
 export const actions: Actions = {
@@ -44,7 +43,7 @@ export const actions: Actions = {
 
 		if (!tokenMatches(token)) {
 			await audit('setup.bad_token', { ip });
-			return fail(403, { ...values, error: 'Setup-Token ist falsch oder in der .env nicht gesetzt.' });
+			return fail(403, { ...values, error: 'Setup-Token ist falsch.' });
 		}
 		if (!USERNAME_RE.test(username)) return fail(400, { ...values, error: 'Benutzername: 3–32 Zeichen, Buchstaben, Ziffern, Punkt, Bindestrich, Unterstrich.' });
 		if (displayName.length < 2 || displayName.length > 60) return fail(400, { ...values, error: 'Bitte einen Anzeigenamen (2–60 Zeichen) angeben.' });

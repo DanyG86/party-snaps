@@ -15,7 +15,10 @@ export const init: ServerInit = async () => {
 	await mkdir(tmpDir(), { recursive: true });
 	const [{ n }] = await db.select({ n: count() }).from(schema.users);
 	if (n === 0) {
-		console.log(`\n[party-snaps] Noch kein Admin vorhanden. Ersteinrichtung unter ${config.origin}/setup (SETUP_TOKEN aus der .env).\n`);
+		const hint = config.setupTokenFromEnv
+			? 'Setup-Token: Wert von SETUP_TOKEN aus der .env'
+			: `Setup-Token (gilt bis zum nächsten Neustart): ${config.setupToken}`;
+		console.log(`\n[party-snaps] Noch kein Admin vorhanden. Ersteinrichtung unter ${config.origin}/setup\n[party-snaps] ${hint}\n`);
 	}
 	setInterval(() => purgeExpiredSessions().catch(console.error), 60 * 60_000).unref();
 	// adapter-node meldet das Herunterfahren (SIGTERM/SIGINT) über dieses Event.

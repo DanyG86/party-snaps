@@ -1,5 +1,8 @@
 import { env as kitEnv } from '$env/dynamic/private';
 import { building } from '$app/environment';
+import { randomBytes } from 'node:crypto';
+
+let generatedSetupToken: string | undefined;
 
 // Fallback auf process.env (z.B. in Tests oder Skripten außerhalb von SvelteKit).
 const env = new Proxy({} as Record<string, string | undefined>, {
@@ -22,9 +25,19 @@ export const config = {
 		const raw = env.SITE_URL ?? env.ORIGIN ?? 'http://localhost:5173';
 		return new URL(raw).origin;
 	},
-	/** Einmal-Token für die Ersteinrichtung des ersten Admins. */
+	/**
+	 * Einmal-Token für die Ersteinrichtung des ersten Admins. Ist SETUP_TOKEN nicht
+	 * (ausreichend lang) gesetzt, erzeugt die App beim Start einen zufälligen Token und
+	 * schreibt ihn ins Container-Log (siehe hooks.server.ts).
+	 */
 	get setupToken() {
-		return env.SETUP_TOKEN ?? '';
+		const fromEnv = (env.SETUP_TOKEN ?? '').trim();
+		if (fromEnv.length >= 16) return fromEnv;
+		generatedSetupToken ??= randomBytes(18).toString('base64url');
+		return generatedSetupToken;
+	},
+	get setupTokenFromEnv() {
+		return (env.SETUP_TOKEN ?? '').trim().length >= 16;
 	},
 	get appSecret() {
 		const s = required('APP_SECRET');

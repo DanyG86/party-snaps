@@ -26,7 +26,7 @@ docker compose up -d
 docker compose logs -f app
 ```
 
-Danach `https://<SITE_URL>/setup` öffnen, den `SETUP_TOKEN` aus der `.env` eingeben und den ersten Admin anlegen. Die Setup-Seite ist gesperrt, sobald ein Benutzer existiert. Anschließend wird die Einrichtung eines Passkeys oder einer Authenticator-App erzwungen.
+Danach `https://<SITE_URL>/setup` öffnen, den `SETUP_TOKEN` aus der `.env` eingeben (ist er leer, steht ein automatisch erzeugter Token im Log: `docker logs party-snaps-app`) und den ersten Admin anlegen. Die Setup-Seite ist gesperrt, sobald ein Benutzer existiert. Anschließend wird die Einrichtung eines Passkeys oder einer Authenticator-App erzwungen.
 
 ### Container
 
