@@ -1,0 +1,72 @@
+name: party-snaps
+
+services:
+  app:
+    image: ${PARTY_SNAPS_IMAGE:-ghcr.io/danyg86/party-snaps:latest}
+    build: .
+    container_name: party-snaps-app
+    restart: unless-stopped
+    # Läuft als unprivilegierter Benutzer. Der Medienordner muss dieser UID/GID gehören.
+    user: "${PUID:-1000}:${PGID:-1000}"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SITE_URL: ${SITE_URL:?SITE_URL fehlt in der .env}
+      ORIGIN: ${SITE_URL}
+      APP_SECRET: ${APP_SECRET:?APP_SECRET fehlt in der .env}
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
+      APP_NAME: ${APP_NAME:-party-snaps}
+      DATABASE_URL: postgres://${POSTGRES_USER:-partysnaps}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt in der .env}@db:5432/${POSTGRES_DB:-partysnaps}
+      # Anzahl Proxies vor der App (für die echte Client-IP bei Rate-Limits)
+      XFF_DEPTH: ${TRUST_PROXY_HOPS:-1}
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      # Medien: ein Unterordner pro Party. Pfad über MEDIA_PATH in der .env anpassbar.
+      - ${MEDIA_PATH:-./Media}:/media
+    ports:
+      # Standard: nur lokal erreichbar, der Reverse Proxy leitet weiter.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    networks:
+      - internal
+      # - proxy   # einkommentieren, wenn der Reverse Proxy im Docker-Netz "proxy" hängt
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  db:
+    image: postgres:17-alpine
+    container_name: party-snaps-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-partysnaps}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt in der .env}
+      POSTGRES_DB: ${POSTGRES_DB:-partysnaps}
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - ${DB_PATH:-./data/postgres}:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+networks:
+  internal:
+    name: party-snaps-internal
+  # proxy:
+  #   external: true
